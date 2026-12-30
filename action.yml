@@ -3,6 +3,10 @@ description: "Replace Tokens in tokenized files"
 author: "Vinayak Jadhav"
 
 inputs:
+  casesensitive:
+    description: "Whether token names are case-sensitive"
+    required: false
+    default: "true"
   tokenprefix:
     description: "Json payload"
     required: false

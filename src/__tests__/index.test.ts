@@ -41,6 +41,7 @@ describe("run", () => {
       "file.txt",
       "#{",
       "}",
+      "true",
     ]);
     (readFileSync as jest.Mock).mockReturnValue(
       "This is #{VAR1} and #{VAR2}.",
@@ -66,6 +67,7 @@ describe("run", () => {
       "file.txt",
       "#{",
       "}",
+      "true",
     ]);
     (readFileSync as jest.Mock).mockReturnValue(
       "This is #{ADD_VAR1} and #{ADD_VAR2}.",
@@ -78,5 +80,26 @@ describe("run", () => {
       "This is add_value1 and add_value2.",
     );
     expect(setFailed).not.toHaveBeenCalled();
+  });
+
+  it("matches tokens case-insensitively when casesensitive is false", async () => {
+    process.env.VARS_JSON = JSON.stringify({
+      APP_NAME: "replacement",
+    });
+    setInputs([
+      "path/to/files",
+      "file.txt",
+      "#{",
+      "}#",
+      "false",
+    ]);
+    (readFileSync as jest.Mock).mockReturnValue("This is #{app_name}#.");
+
+    await run();
+
+    expect(writeFileSync).toHaveBeenCalledWith(
+      "path/to/files/file.txt",
+      "This is replacement.",
+    );
   });
 });

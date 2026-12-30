@@ -6,6 +6,7 @@ export async function run() {
     const fileName = getInput("Filename");
     const tokenPrefix = getInput("tokenprefix") || "#{";
     const tokenSuffix = getInput("tokensuffix") || "}#";
+    const caseSensitive = getInput("casesensitive").toLowerCase() !== "false";
 
     let files_:string[] = [];
 
@@ -49,8 +50,11 @@ export async function run() {
             // Loop through each environment variable
             for (const [key, value] of Object.entries(envVariables)) {
                 const matchValue = `${tokenPrefix}${key}${tokenSuffix}`;
-                if (rawContent.includes(matchValue)) {
-                    rawContent = rawContent.replace(new RegExp(escapeRegExp(matchValue), 'g'), () => value ?? "");
+                const matchPattern = caseSensitive ? matchValue : matchValue.toLowerCase();
+                const contentToSearch = caseSensitive ? rawContent : rawContent.toLowerCase();
+                if (contentToSearch.includes(matchPattern)) {
+                    const flags = caseSensitive ? "g" : "gi";
+                    rawContent = rawContent.replace(new RegExp(escapeRegExp(matchValue), flags), () => value ?? "");
                     console.log(`${key} value updated in ${tokenizedFile}`);
                     count++;
                 }
@@ -59,8 +63,11 @@ export async function run() {
             // Loop through variables provided by the GitHub vars context
             for (const [name, value] of Object.entries(variables)) {
                 const matchValue = `${tokenPrefix}${name}${tokenSuffix}`;
-                if (rawContent.includes(matchValue)) {
-                    rawContent = rawContent.replace(new RegExp(escapeRegExp(matchValue), 'g'), () => String(value ?? ""));
+                const matchPattern = caseSensitive ? matchValue : matchValue.toLowerCase();
+                const contentToSearch = caseSensitive ? rawContent : rawContent.toLowerCase();
+                if (contentToSearch.includes(matchPattern)) {
+                    const flags = caseSensitive ? "g" : "gi";
+                    rawContent = rawContent.replace(new RegExp(escapeRegExp(matchValue), flags), () => String(value ?? ""));
                     console.log(`${name} value updated in ${tokenizedFile}`);
                     count++;
                 }

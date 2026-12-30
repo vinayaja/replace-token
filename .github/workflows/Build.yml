@@ -21,6 +21,7 @@ jobs:
         VARS_JSON: ${{ toJSON(vars) }}
       uses: ./
       with:
+        casesensitive: "true"
         Filespath: ${{ github.workspace}}/files
         FileName: '.json'
 
