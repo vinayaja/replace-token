@@ -1,5 +1,6 @@
 import { getInput, setFailed } from "@actions/core";
 import { context, getOctokit } from "@actions/github";
+import { readdirSync, readFileSync, statSync, writeFileSync } from "fs";
 
 export async function run() {
     const token = getInput("gh-token");
@@ -10,7 +11,6 @@ export async function run() {
     const tokenPrefix = getInput("tokenprefix") || "#{";
     const tokenSuffix = getInput("tokensuffix") || "}#";
 
-    const fs=require('fs');
     let files_:string[] = [];
 
     function escapeRegExp(value: string) {
@@ -18,12 +18,12 @@ export async function run() {
     }
 
     function getFiles (dir:string){ 
-        var files = fs.readdirSync(dir);
+        var files = readdirSync(dir);
     
         for (var i in files)
         {
             var name = dir + '/' + files[i];
-            if (fs.statSync(name).isDirectory()){
+            if (statSync(name).isDirectory()){
                 getFiles(name);
             } 
             else if(name.endsWith(fileName))
@@ -132,12 +132,12 @@ export async function run() {
             console.log(`\nChecking and replacing tokens in ${tokenizedFile}`);
             count = 0;
             
-            let rawContent = fs.readFileSync(`${tokenizedFile}`, 'utf-8');
+            let rawContent = readFileSync(`${tokenizedFile}`, 'utf-8');
             // Loop through each environment variable
             for (const [key, value] of Object.entries(envVariables)) {
                 const matchValue = `${tokenPrefix}${key}${tokenSuffix}`;
                 if (rawContent.includes(matchValue)) {
-                    rawContent = rawContent.replace(new RegExp(escapeRegExp(matchValue), 'g'), () => value);
+                    rawContent = rawContent.replace(new RegExp(escapeRegExp(matchValue), 'g'), () => value ?? "");
                     console.log(`${key} value updated in ${tokenizedFile}`);
                     count++;
                 }
@@ -155,7 +155,7 @@ export async function run() {
         
             // Check if any tokens were replaced
             if (count > 0) {
-                fs.writeFileSync(`${tokenizedFile}`, rawContent);
+                writeFileSync(`${tokenizedFile}`, rawContent);
         
                 if (rawContent.includes(tokenPrefix)) {
                     console.warn(`New token found in ${tokenizedFile}, Update below variables, else functionality will fail`);

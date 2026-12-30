@@ -2,7 +2,7 @@ import { createRequire as __WEBPACK_EXTERNAL_createRequire } from "module";
 const __WEBPACK_EXTERNAL_createRequire_require = __WEBPACK_EXTERNAL_createRequire(import.meta.url);
 import { EOL as __WEBPACK_EXTERNAL_MODULE_os_EOL__, default as __WEBPACK_EXTERNAL_MODULE_os_default__ } from "os";
 import "crypto";
-import { constants as __WEBPACK_EXTERNAL_MODULE_fs_constants__, existsSync as __WEBPACK_EXTERNAL_MODULE_fs_existsSync__, promises as __WEBPACK_EXTERNAL_MODULE_fs_promises__, readFileSync as __WEBPACK_EXTERNAL_MODULE_fs_readFileSync__ } from "fs";
+import { constants as __WEBPACK_EXTERNAL_MODULE_fs_constants__, existsSync as __WEBPACK_EXTERNAL_MODULE_fs_existsSync__, promises as __WEBPACK_EXTERNAL_MODULE_fs_promises__, readFileSync as __WEBPACK_EXTERNAL_MODULE_fs_readFileSync__, readdirSync as __WEBPACK_EXTERNAL_MODULE_fs_readdirSync__, statSync as __WEBPACK_EXTERNAL_MODULE_fs_statSync__, writeFileSync as __WEBPACK_EXTERNAL_MODULE_fs_writeFileSync__ } from "fs";
 import { basename as __WEBPACK_EXTERNAL_MODULE_path_basename__, delimiter as __WEBPACK_EXTERNAL_MODULE_path_delimiter__, dirname as __WEBPACK_EXTERNAL_MODULE_path_dirname__, extname as __WEBPACK_EXTERNAL_MODULE_path_extname__, join as __WEBPACK_EXTERNAL_MODULE_path_join__, resolve as __WEBPACK_EXTERNAL_MODULE_path_resolve__, sep as __WEBPACK_EXTERNAL_MODULE_path_sep__ } from "path";
 import "http";
 import "https";
@@ -37624,6 +37624,7 @@ function getOctokit(token, options, ...additionalPlugins) {
 ;// ./lib/index.js
 
 
+
 async function run() {
     var _a;
     const token = getInput("gh-token");
@@ -37633,16 +37634,15 @@ async function run() {
     const fileName = getInput("Filename");
     const tokenPrefix = getInput("tokenprefix") || "#{";
     const tokenSuffix = getInput("tokensuffix") || "}#";
-    const fs = require('fs');
     let files_ = [];
     function escapeRegExp(value) {
         return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     }
     function getFiles(dir) {
-        var files = fs.readdirSync(dir);
+        var files = __WEBPACK_EXTERNAL_MODULE_fs_readdirSync__(dir);
         for (var i in files) {
             var name = dir + '/' + files[i];
-            if (fs.statSync(name).isDirectory()) {
+            if (__WEBPACK_EXTERNAL_MODULE_fs_statSync__(name).isDirectory()) {
                 getFiles(name);
             }
             else if (name.endsWith(fileName)) {
@@ -37733,12 +37733,12 @@ async function run() {
         for (const tokenizedFile of tokenizedFiles) {
             console.log(`\nChecking and replacing tokens in ${tokenizedFile}`);
             count = 0;
-            let rawContent = fs.readFileSync(`${tokenizedFile}`, 'utf-8');
+            let rawContent = __WEBPACK_EXTERNAL_MODULE_fs_readFileSync__(`${tokenizedFile}`, 'utf-8');
             // Loop through each environment variable
             for (const [key, value] of Object.entries(envVariables)) {
                 const matchValue = `${tokenPrefix}${key}${tokenSuffix}`;
                 if (rawContent.includes(matchValue)) {
-                    rawContent = rawContent.replace(new RegExp(escapeRegExp(matchValue), 'g'), () => value);
+                    rawContent = rawContent.replace(new RegExp(escapeRegExp(matchValue), 'g'), () => value !== null && value !== void 0 ? value : "");
                     console.log(`${key} value updated in ${tokenizedFile}`);
                     count++;
                 }
@@ -37754,7 +37754,7 @@ async function run() {
             }
             // Check if any tokens were replaced
             if (count > 0) {
-                fs.writeFileSync(`${tokenizedFile}`, rawContent);
+                __WEBPACK_EXTERNAL_MODULE_fs_writeFileSync__(`${tokenizedFile}`, rawContent);
                 if (rawContent.includes(tokenPrefix)) {
                     console.warn(`New token found in ${tokenizedFile}, Update below variables, else functionality will fail`);
                     break;
