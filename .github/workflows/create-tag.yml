@@ -1,0 +1,52 @@
+name: Create tag
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to create (for example, v1.0.2)"
+        required: true
+        type: string
+      target:
+        description: "Branch or commit SHA to tag"
+        required: false
+        default: main
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  create-tag:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate tag
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Tag must use semantic version format, for example v1.0.2"
+            exit 1
+          fi
+
+      - name: Create and push tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1 &&
+            { echo "Tag $TAG already exists"; exit 1; } ||
+            true
+
+          git fetch origin "$TARGET"
+          TARGET_SHA="$(git rev-parse "origin/$TARGET")"
+          git tag "$TAG" "$TARGET_SHA"
+          git push origin "refs/tags/$TAG"

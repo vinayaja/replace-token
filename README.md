@@ -1,76 +1,88 @@
-# Replace token
+# Replace Token
 
-Simple GitHub Action to replace tokens in files. This action can fetch variables stored in Github variables (repository variables, org variables and enviornment variables) and replace them in desired files. 
+GitHub Action for replacing tokens in files using variables supplied by the GitHub Actions `vars` context.
 
-Please note that variable substitution is case sensitive, please try to store tokens in uppercase in Tokenized files.
+The action does not call GitHub APIs or require a PAT. Add `VARS_JSON: ${{ toJSON(vars) }}` to the step and provide the files to process.
 
 ## Inputs
 
-- `gh-token` - Github Token or Pat Token (Required)
-- `Environment-Name` - Environment Name, this is required to fetch environment variables from Github Environment (Optional)
-- `Org-Name` - organization Name - This is required to fetch org level variable values (Optional)
-- `tokenprefix` - Token prefix, default is `#{` (Optional)
-- `tokensuffix` - Token suffix, default is `}#` (Optional)
-- `Filespath` - file path of tokenized files (Required)
-- `Filename` - tokenized file name, single file or extenstion eg, .json, .xml (Required)
+| Input | Required | Default | Description |
+| --- | --- | --- | --- |
+| `Filespath` | Yes | | Directory containing files to process. |
+| `Filename` | Yes | | File name or extension to match, such as `parameters.json` or `.json`. |
+| `tokenprefix` | No | `#{` | Prefix used for tokens. |
+| `tokensuffix` | No | `}#` | Suffix used for tokens. |
+| `casesensitive` | No | `true` | Set to `false` to match token names without case sensitivity. |
 
-## Example
+## Basic usage
 
-If you want to replace `#{APPNAME}#` in tokenized files, add the action to your workflow like this:
-
-```yml
+```yaml
+permissions:
+  contents: read
 
 jobs:
-  build-and-deploy:
+  replace:
     runs-on: ubuntu-latest
-    
+    environment: dev
+
     steps:
-    - name: 'Checkout Github Action' 
-      uses: actions/checkout@4
+      - uses: actions/checkout@v4
 
-    - uses: vinayaja/replace-token@v1.0.1
-      with:
-        gh-token: ${{ secrets.PAT_TOKEN }} 
-        Environment-Name: 'dev'  
-        Filespath: ${{ github.workspace}}/files 
-        FileName: '.json'
+      - name: Replace tokens
+        env:
+          VARS_JSON: ${{ toJSON(vars) }}
+        uses: vinayaja/replace-token@v1
+        with:
+          Filespath: ${{ github.workspace }}/files
+          Filename: ".json"
 ```
-If you want to use a different token format, you can specify a custom token prefix/suffix. For example, to replace just tokens like `{APPLICATION}` you could add:
 
-```yml
+`toJSON(vars)` includes variables available to the workflow from repository, organization, and the selected environment. The action uses the variables passed through `VARS_JSON`; it does not fetch them through GitHub APIs.
 
-- uses: vinayaja/replace-token@v1.0.1
+## Case sensitivity
+
+Token matching is case-sensitive by default:
+
+```yaml
+with:
+  casesensitive: "true"
+```
+
+To allow `#{app_name}#` to match a variable named `APP_NAME`, set:
+
+```yaml
+with:
+  casesensitive: "false"
+```
+
+## Custom token delimiters
+
+For tokens such as `{APPLICATION}`:
+
+```yaml
+- name: Replace tokens
+  env:
+    VARS_JSON: ${{ toJSON(vars) }}
+  uses: vinayaja/replace-token@v1
   with:
-    gh-token: ${{ secrets.PAT_TOKEN }} 
-    Environment-Name: 'dev'  
-    Filespath: ${{ github.workspace}}/files 
-    FileName: '.json'
-    tokenprefix: '{'
-    tokensuffix: '}'
+    Filespath: ${{ github.workspace }}/files
+    Filename: ".json"
+    tokenprefix: "{"
+    tokensuffix: "}"
 ```
 
-### Example of tokenized json file
+## Example tokenized file
 
 ```json
-
 {
-    "$schema": "https://schema.management.azure.com/schemas/2015-01-01/deploymentParameters.json#",
-    "contentVersion": "1.0.0.0",
-    "parameters": {
-        "paramAPPServiceName": {
-            "value": "#{APPSERVICENAME}#"
-        },
-        "paramAPIName": {
-            "value": "#{APINAME}#"
-        },
-        "paramStorageAccountName": {
-            "value": "#{STORAGEACCOUNTNAME}#"
-        }
+  "parameters": {
+    "apiName": {
+      "value": "#{APINAME}#"
     }
+  }
 }
-
 ```
 
-### Example of variables store in github
+## Runtime
 
-![alt text](image.png)
+The action runs on GitHub Actions' `node24` runtime.
