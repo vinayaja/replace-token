@@ -1,11 +1,7 @@
 import { getInput, setFailed } from "@actions/core";
-import { context, getOctokit } from "@actions/github";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "fs";
 
 export async function run() {
-    const token = getInput("gh-token");
-    const environmentName = getInput("Environment-Name")
-    const orgName = getInput("Org-Name")
     const filesPath = getInput("Filespath");
     const fileName = getInput("Filename");
     const tokenPrefix = getInput("tokenprefix") || "#{";
@@ -34,92 +30,9 @@ export async function run() {
         return files_;
     }
 
-    const octoKit = getOctokit(token);
-
     try{  
-        
-        interface variable {
-            name: string;
-            value: string;
-          }
-        let variables: variable[] = []
-
-        const repoId = (await octoKit.rest.repos.get({
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            headers: {
-            'X-GitHub-Api-Version': '2022-11-28'
-                }
-            })).data.id
-        
-        // Get Repository Variables
-        var pageNumber:number = 1;
-        let repoVariablesPage;
-        do{
-            repoVariablesPage = await octoKit.rest.actions.listRepoVariables({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                page: pageNumber,
-                per_page: 30,
-                headers: {
-                    'X-GitHub-Api-Version': '2022-11-28'
-                    }
-                })
-            repoVariablesPage.data.variables.forEach((variable: { name: string; value: string }) =>{
-                const variableName = variable.name;
-                const variableValue = variable.value;            
-                variables.push({ name: variableName, value: variableValue }); 
-            });
-            pageNumber++;
-        }while(repoVariablesPage.data.variables.length === 30)
-        
-        // Get Environment Variables
-        if(environmentName != "")
-        {
-            var pageNumber:number = 1;
-            let envVariablesPage;
-            do{
-                envVariablesPage = await octoKit.rest.actions.listEnvironmentVariables({
-                    owner: context.repo.owner,
-                    repo: context.repo.repo,
-                    environment_name: environmentName,
-                    page: pageNumber,
-                    per_page: 30,
-                    headers: {
-                        'X-GitHub-Api-Version': '2022-11-28'
-                        }
-                    })
-                    envVariablesPage.data.variables.forEach((variable: { name: string; value: string }) =>{
-                    const variableName = variable.name;
-                    const variableValue = variable.value;            
-                    variables.push({ name: variableName, value: variableValue }); 
-                });
-                pageNumber++;
-            }while(envVariablesPage.data.variables.length === 30)
-        }
-
-        // Get Org Variables
-        if(orgName != "")
-        {
-            var pageNumber:number = 1;
-            let orgVariablesPage;
-            do{
-                orgVariablesPage = await octoKit.rest.actions.listOrgVariables({
-                    org: orgName,
-                    page: pageNumber,
-                    per_page: 30,
-                    headers: {
-                        'X-GitHub-Api-Version': '2022-11-28'
-                        }
-                    })
-                    orgVariablesPage.data.variables.forEach((variable: { name: string; value: string }) =>{
-                const variableName = variable.name;
-                const variableValue = variable.value;            
-                variables.push({ name: variableName, value: variableValue }); 
-                });
-                pageNumber++;
-            }while(orgVariablesPage.data.variables.length === 30)
-        }
+        const variablesJson = process.env.VARS_JSON ?? "{}";
+        const variables = JSON.parse(variablesJson) as Record<string, unknown>;
         
         let count:number = 0;
         const tokenizedFiles = getFiles(filesPath)
@@ -143,12 +56,12 @@ export async function run() {
                 }
             }
         
-            // Loop through additional variables
-            for (const variable of variables) {
-                const matchValue = `${tokenPrefix}${variable.name}${tokenSuffix}`;
+            // Loop through variables provided by the GitHub vars context
+            for (const [name, value] of Object.entries(variables)) {
+                const matchValue = `${tokenPrefix}${name}${tokenSuffix}`;
                 if (rawContent.includes(matchValue)) {
-                    rawContent = rawContent.replace(new RegExp(escapeRegExp(matchValue), 'g'), () => variable.value);
-                    console.log(`${variable.name} value updated in ${tokenizedFile}`);
+                    rawContent = rawContent.replace(new RegExp(escapeRegExp(matchValue), 'g'), () => String(value ?? ""));
+                    console.log(`${name} value updated in ${tokenizedFile}`);
                     count++;
                 }
             }

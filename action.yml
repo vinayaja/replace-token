@@ -3,15 +3,6 @@ description: "Replace Tokens in tokenized files"
 author: "Vinayak Jadhav"
 
 inputs:
-  gh-token:
-    description: "Github Token or Pat Token"
-    required: true
-  Environment-Name:
-    description: "Environment Name"
-    required: false
-  Org-Name:
-    description: "organization Name"
-    required: false
   tokenprefix:
     description: "Json payload"
     required: false

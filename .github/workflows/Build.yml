@@ -6,7 +6,6 @@ on:
 
 permissions:
   contents: read
-  actions: read
 
 jobs:
   Build:
@@ -17,10 +16,11 @@ jobs:
     - name: Checkout
       uses: actions/checkout@v4
 
-    - uses: ./
+    - name: Replace tokens
+      env:
+        VARS_JSON: ${{ toJSON(vars) }}
+      uses: ./
       with:
-        gh-token: ${{ github.token }}
-        Environment-Name: 'dev'
         Filespath: ${{ github.workspace}}/files
         FileName: '.json'
 

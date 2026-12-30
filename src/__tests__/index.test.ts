@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 import { getInput, setFailed } from "@actions/core";
-import { getOctokit } from "@actions/github";
 import { readFileSync, readdirSync, statSync, writeFileSync } from "fs";
 import { run } from "../index";
 
@@ -17,34 +16,9 @@ jest.mock("fs", () => ({
   writeFileSync: jest.fn(),
 }));
 
-jest.mock("@actions/github", () => ({
-  context: {
-    repo: { owner: "owner", repo: "repo" },
-  },
-  getOctokit: jest.fn(),
-}));
-
 describe("run", () => {
-  let mockOctokit: any;
-
   beforeEach(() => {
-    mockOctokit = {
-      rest: {
-        repos: { get: jest.fn() as any },
-        actions: {
-          listRepoVariables: jest.fn() as any,
-          listEnvironmentVariables: jest.fn() as any,
-          listOrgVariables: jest.fn() as any,
-        },
-      },
-    };
-
     jest.clearAllMocks();
-    (getOctokit as jest.Mock).mockReturnValue(mockOctokit);
-    mockOctokit.rest.repos.get.mockResolvedValue({ data: { id: 123 } });
-    mockOctokit.rest.actions.listRepoVariables.mockResolvedValue({
-      data: { variables: [] },
-    });
     (readdirSync as jest.Mock).mockReturnValue(["file.txt"]);
     (statSync as jest.Mock).mockReturnValue({ isDirectory: () => false });
   });
@@ -52,6 +26,7 @@ describe("run", () => {
   afterEach(() => {
     delete process.env.VAR1;
     delete process.env.VAR2;
+    delete process.env.VARS_JSON;
   });
 
   function setInputs(inputs: string[]) {
@@ -62,9 +37,6 @@ describe("run", () => {
     process.env.VAR1 = "value1";
     process.env.VAR2 = "value2";
     setInputs([
-      "token",
-      "",
-      "",
       "path/to/files",
       "file.txt",
       "#{",
@@ -84,24 +56,17 @@ describe("run", () => {
     expect(setFailed).not.toHaveBeenCalled();
   });
 
-  it("replaces tokens with repository variables", async () => {
+  it("replaces tokens with variables from VARS_JSON", async () => {
+    process.env.VARS_JSON = JSON.stringify({
+      ADD_VAR1: "add_value1",
+      ADD_VAR2: "add_value2",
+    });
     setInputs([
-      "token",
-      "",
-      "",
       "path/to/files",
       "file.txt",
       "#{",
       "}",
     ]);
-    mockOctokit.rest.actions.listRepoVariables.mockResolvedValue({
-      data: {
-        variables: [
-          { name: "ADD_VAR1", value: "add_value1" },
-          { name: "ADD_VAR2", value: "add_value2" },
-        ],
-      },
-    });
     (readFileSync as jest.Mock).mockReturnValue(
       "This is #{ADD_VAR1} and #{ADD_VAR2}.",
     );
