@@ -1,9 +1,13 @@
 {
   "preset": "ts-jest",
+  "moduleNameMapper": {
+    "^@actions/core$": "<rootDir>/src/__tests__/mocks/actions-core.ts",
+    "^@actions/github$": "<rootDir>/src/__tests__/mocks/actions-github.ts"
+  },
   "testEnvironment": "node",
   "collectCoverage": true,
   "coverageReporters": ["lcov", "text-summary"],
   "collectCoverageFrom": ["src/**/*.ts"],
   "coveragePathIgnorePatterns": ["/node_modules/", "/__tests__/"],
-  "testPathIgnorePatterns": ["/node_modules/"]
+  "testPathIgnorePatterns": ["/node_modules/", "/__tests__/mocks/"]
 }

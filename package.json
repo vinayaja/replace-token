@@ -1,6 +1,7 @@
 {
   "name": "push-workflow",
   "version": "1.0.1",
+  "type": "module",
   "main": "index.js",
   "scripts": {
     "build": "tsc && ncc build lib/index.js",
@@ -18,8 +19,8 @@
     "typescript": "^5.5.4"
   },
   "dependencies": {
-    "@actions/core": "^1.10.1",
-    "@actions/github": "^6.0.0",
-    "@vercel/ncc": "^0.38.1"
+    "@actions/core": "^3.0.1",
+    "@actions/github": "^9.1.1",
+    "@vercel/ncc": "^0.45.1"
   }
 }

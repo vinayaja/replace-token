@@ -1,9 +1,9 @@
-import {expect, jest, it, describe, beforeEach,afterEach} from '@jest/globals'
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 
-import { run } from "../index";
 import { getInput, setFailed } from "@actions/core";
-import { context, getOctokit } from "@actions/github";
-import { readFileSync, writeFileSync } from "fs"
+import { getOctokit } from "@actions/github";
+import { readFileSync, readdirSync, statSync, writeFileSync } from "fs";
+import { run } from "../index";
 
 jest.mock("@actions/core", () => ({
   getInput: jest.fn(),
@@ -12,6 +12,8 @@ jest.mock("@actions/core", () => ({
 
 jest.mock("fs", () => ({
   readFileSync: jest.fn(),
+  readdirSync: jest.fn(),
+  statSync: jest.fn(),
   writeFileSync: jest.fn(),
 }));
 
@@ -23,90 +25,93 @@ jest.mock("@actions/github", () => ({
 }));
 
 describe("run", () => {
-  let mockOctokit:any;
+  let mockOctokit: any;
 
   beforeEach(() => {
     mockOctokit = {
       rest: {
-        repos: { get: jest.fn() },
+        repos: { get: jest.fn() as any },
         actions: {
-          listRepoVariables: jest.fn(),
-          listEnvironmentVariables: jest.fn(),
-          listOrgVariables: jest.fn(),
+          listRepoVariables: jest.fn() as any,
+          listEnvironmentVariables: jest.fn() as any,
+          listOrgVariables: jest.fn() as any,
         },
       },
     };
+
     jest.clearAllMocks();
     (getOctokit as jest.Mock).mockReturnValue(mockOctokit);
+    mockOctokit.rest.repos.get.mockResolvedValue({ data: { id: 123 } });
+    mockOctokit.rest.actions.listRepoVariables.mockResolvedValue({
+      data: { variables: [] },
+    });
+    (readdirSync as jest.Mock).mockReturnValue(["file.txt"]);
+    (statSync as jest.Mock).mockReturnValue({ isDirectory: () => false });
   });
 
   afterEach(() => {
-    jest.clearAllMocks();
+    delete process.env.VAR1;
+    delete process.env.VAR2;
   });
 
-  // Test successful token replacement for environment variables
+  function setInputs(inputs: string[]) {
+    (getInput as jest.Mock).mockImplementation(() => inputs.shift() ?? "");
+  }
+
   it("replaces tokens with environment variables", async () => {
-    const mockPayload = {};
-    const token = "my-token";
-    const envName = "";
-    const orgName = "";
-    const filesPath = "path/to/files";
-    const fileName = "file.txt";
-    const tokenPrefix = "#{";
-    const tokenSuffix = "}";
-    const envVar1 = "VAR1";
-    const envVar2 = "VAR2";
-    const envVarValue1 = "value1";
-    const envVarValue2 = "value2";
-    const fileContent = `This is a test with <span class="math-inline">\{tokenPrefix\}</span>{envVar1}${tokenSuffix} and <span class="math-inline">\{tokenPrefix\}</span>{envVar2}${tokenSuffix}`;
-
-    process.env[envVar1] = envVarValue1;
-    process.env[envVar2] = envVarValue2;
-
-    (getInput as jest.Mock).mockReturnValueOnce(token)
-      .mockReturnValueOnce(envName)
-      .mockReturnValueOnce(orgName)
-      .mockReturnValueOnce(filesPath)
-      .mockReturnValueOnce(fileName)
-      .mockReturnValueOnce(tokenPrefix)
-      .mockReturnValueOnce(tokenSuffix);
-
-    mockOctokit.rest.repos.get.mockReturnValue({ data: { id: 123 } });
-    (readFileSync as jest.Mock).mockReturnValueOnce(fileContent);
+    process.env.VAR1 = "value1";
+    process.env.VAR2 = "value2";
+    setInputs([
+      "token",
+      "",
+      "",
+      "path/to/files",
+      "file.txt",
+      "#{",
+      "}",
+    ]);
+    (readFileSync as jest.Mock).mockReturnValue(
+      "This is #{VAR1} and #{VAR2}.",
+    );
 
     await run();
 
-    expect(getInput).toHaveBeenCalledTimes(7); // Includes all inputs
-
-    expect(readFileSync).toHaveBeenCalledWith(`<span class="math-inline">\{filesPath\}/</span>{fileName}`, 'utf-8');
-    expect(writeFileSync).toHaveBeenCalledWith(`<span class="math-inline">\{filesPath\}/</span>{fileName}`, expect.stringMatching(new RegExp(`<span class="math-inline">\{envVarValue1\}\|</span>{envVarValue2}`, 'g'))); // Ensure both variables replaced
-
+    expect(readFileSync).toHaveBeenCalledWith("path/to/files/file.txt", "utf-8");
+    expect(writeFileSync).toHaveBeenCalledWith(
+      "path/to/files/file.txt",
+      "This is value1 and value2.",
+    );
     expect(setFailed).not.toHaveBeenCalled();
   });
 
-  // Test successful token replacement for additional variables
-  it("replaces tokens with additional variables", async () => {
-    const mockPayload = {};
-    const token = "my-token";
-    const envName = "";
-    const orgName = "";
-    const filesPath = "path/to/files";
-    const fileName = "file.txt";
-    const tokenPrefix = "#{";
-    const tokenSuffix = "}";
-    const addVar1 = "ADD_VAR1";
-    const addVar2 = "ADD_VAR2";
-    const addVarValue1 = "add_value1";
-    const addVarValue2 = "add_value2";
-    const fileContent = `This is a test with <span class="math-inline">\{tokenPrefix\}</span>{addVar1}${tokenSuffix} and <span class="math-inline">\{tokenPrefix\}</span>{addVar2}${tokenSuffix}`;
+  it("replaces tokens with repository variables", async () => {
+    setInputs([
+      "token",
+      "",
+      "",
+      "path/to/files",
+      "file.txt",
+      "#{",
+      "}",
+    ]);
+    mockOctokit.rest.actions.listRepoVariables.mockResolvedValue({
+      data: {
+        variables: [
+          { name: "ADD_VAR1", value: "add_value1" },
+          { name: "ADD_VAR2", value: "add_value2" },
+        ],
+      },
+    });
+    (readFileSync as jest.Mock).mockReturnValue(
+      "This is #{ADD_VAR1} and #{ADD_VAR2}.",
+    );
 
-    (getInput as jest.Mock).mockReturnValueOnce(token)
-      .mockReturnValueOnce(envName)
-      .mockReturnValueOnce(orgName)
-      .mockReturnValueOnce(filesPath)
-      .mockReturnValueOnce(fileName)
-      .mockReturnValueOnce(tokenPrefix)
-      .mockReturnValueOnce(tokenSuffix);
+    await run();
 
+    expect(writeFileSync).toHaveBeenCalledWith(
+      "path/to/files/file.txt",
+      "This is add_value1 and add_value2.",
+    );
+    expect(setFailed).not.toHaveBeenCalled();
   });
 });
